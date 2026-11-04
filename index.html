@@ -785,6 +785,34 @@ select option{background:var(--card);color:var(--text)}
   #panel-qhist #qhfoot{flex-direction:column;align-items:flex-start;gap:5px;margin-top:12px;border:1px solid var(--border);border-radius:10px}
 }
 
+/* Sales and Buying Registers — app chrome only; invoice print CSS is separate. */
+.reg-wrap{max-width:1380px;margin:0 auto}
+.reg-stats{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:11px;margin-bottom:14px}
+.reg-stats>div{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:13px 15px;box-shadow:var(--sh);min-width:0}
+.reg-stats span{display:block;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.45px;margin-bottom:5px}
+.reg-stats strong{display:block;color:var(--text);font-size:21px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg-toolbar label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap}
+.reg-toolbar input[type=date]{padding:7px 9px;border:1.5px solid var(--border);border-radius:7px;background:var(--ibg);color:var(--text);font:600 12px inherit;outline:none}
+.reg-toolbar input[type=date]:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(166,180,255,.08)}
+.reg-table-wrap{overflow-x:auto}
+.reg-table{min-width:1110px}
+.reg-table td{font-size:12px;vertical-align:middle}
+.reg-table .reg-money{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.reg-table .hbtns{min-width:0}
+.reg-foot{gap:14px;flex-wrap:wrap;line-height:1.6}
+.reg-note{margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--muted);font-size:11.5px;line-height:1.6}
+.reg-note b{color:var(--text)}
+.purchase-box .hint{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:5px}
+.purchase-box .xlink{margin-top:6px}
+@media(max-width:900px){.reg-stats{grid-template-columns:repeat(2,minmax(130px,1fr))}.reg-stats strong{font-size:18px}.reg-toolbar .hsearch{flex-basis:100%}}
+@media(max-width:700px){
+  .reg-stats{gap:8px}.reg-stats>div{padding:11px 12px}.reg-stats strong{font-size:16px}.reg-stats span{font-size:9px}
+  .reg-toolbar{padding:10px;gap:9px}.reg-toolbar label{flex:1 1 140px;justify-content:space-between}.reg-toolbar label select,.reg-toolbar label input{min-width:0;width:125px}
+  .reg-table{min-width:1040px}.reg-foot{font-size:10.5px}.reg-note{font-size:11px}
+  #purchaseModal{padding:0;align-items:stretch}#purchaseModal .xbox{max-width:none;max-height:none;height:100dvh;border-radius:0}
+  #purchaseModal .xbody{padding:15px 14px}#purchaseModal .xfoot{padding:11px 14px}#purchaseModal .xfoot .xf-right{width:100%;margin-left:0}#purchaseModal .xfoot .xf-right .btn{flex:1}
+}
+
 </style>
 </head>
 <body>
@@ -836,6 +864,9 @@ select option{background:var(--card);color:var(--text)}
     <button class="tabBtn" id="tab-history" onclick="switchTab('history')">🚚 <span>Transport Documents</span></button>
     <button class="tabBtn" id="tab-qhist" onclick="switchTab('qhist')">📋 <span>Quotations</span></button>
     <button class="tabBtn" id="tab-phist" onclick="switchTab('phist')">🗂 <span>Proformas</span></button>
+    <div class="side-menu-section">Registers</div>
+    <button class="tabBtn" id="tab-sales" onclick="switchTab('sales')">🧾 <span>Sales Register</span></button>
+    <button class="tabBtn" id="tab-purchases" onclick="switchTab('purchases')">🛒 <span>Buying Register</span></button>
     <div class="side-menu-section">Account</div>
     <button class="tabBtn owner-only" id="tab-settings" onclick="switchTab('settings')">⚙ <span>Company & GST Settings</span></button>
     <button class="logoutBtn" onclick="doLogout();closeSideMenu()">↪ <span>Sign Out</span></button>
@@ -1755,6 +1786,104 @@ select option{background:var(--card);color:var(--text)}
   </div>
 </div>
 
+
+<!-- ═══════════════════════════════════════════════════════════
+     SALES REGISTER — FORMAL GST INVOICES ONLY
+     ═══════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-sales">
+  <div class="reg-wrap">
+    <div class="ob-head">
+      <div><div class="ob-title">🧾 Sales Register</div><div class="ob-subtitle">Every saved formal GST invoice appears automatically. Transport invoices, quotations and proformas are excluded.</div></div>
+      <div class="ob-actions"><button class="btn btn-o btn-sm" onclick="refreshSalesRegister()">↻ Refresh</button><button class="btn btn-o btn-sm" onclick="previewRegister('sales')">🖨 Preview / Print</button><button class="btn btn-o btn-sm" onclick="exportSalesRegisterExcel()">⬇ Export Listed Excel</button></div>
+    </div>
+    <div class="reg-stats">
+      <div><span>Listed invoices</span><strong id="sr-count">0</strong></div>
+      <div><span>Taxable value</span><strong id="sr-taxable">₹0.00</strong></div>
+      <div><span>Total GST</span><strong id="sr-tax">₹0.00</strong></div>
+      <div><span>Net sales</span><strong id="sr-grand">₹0.00</strong></div>
+    </div>
+    <div class="ob-toolbar reg-toolbar">
+      <input class="hsearch" id="sr-search" placeholder="Search invoice, customer, GSTIN, place or order..." oninput="renderSalesRegister()">
+      <label>FY <select id="sr-fy" onchange="renderSalesRegister()"><option value="">All FY</option></select></label>
+      <label>From <input type="date" id="sr-from" onchange="renderSalesRegister()"></label>
+      <label>To <input type="date" id="sr-to" onchange="renderSalesRegister()"></label>
+      <button class="fclr" onclick="clearSalesRegisterFilters()">✕ Clear</button>
+    </div>
+    <div class="htw reg-table-wrap">
+      <table class="htable reg-table">
+        <thead><tr><th>Invoice No</th><th>Date</th><th>Customer / GSTIN</th><th>Place of Supply</th><th class="reg-money">Taxable</th><th class="reg-money">CGST</th><th class="reg-money">SGST</th><th class="reg-money">IGST</th><th class="reg-money">Net Amount</th><th>Action</th></tr></thead>
+        <tbody id="sr-body"></tbody>
+      </table>
+      <div class="hfoot reg-foot" id="sr-foot"></div>
+    </div>
+    <div class="reg-note"><b>No duplicate sales entry.</b> Use GST Invoice History to create or correct a formal invoice; this register updates from that same saved data. Filters change the listed totals, print view and Excel export.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     BUYING / PURCHASE REGISTER — BILL-WISE ENTRY
+     ═══════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-purchases">
+  <div class="reg-wrap">
+    <div class="ob-head">
+      <div><div class="ob-title">🛒 Buying / Purchase Register</div><div class="ob-subtitle">Record one GST summary per supplier bill. Supplier details are reused from earlier purchase entries.</div></div>
+      <div class="ob-actions"><button class="btn btn-o btn-sm" onclick="loadPurchases()">↻ Refresh</button><button class="btn btn-o btn-sm" onclick="previewRegister('purchases')">🖨 Preview / Print</button><button class="btn btn-o btn-sm" onclick="exportPurchaseRegisterExcel()">⬇ Export Listed Excel</button><button class="btn btn-p owner-only" onclick="openPurchaseModal()">＋ New Purchase Bill</button></div>
+    </div>
+    <div class="reg-stats">
+      <div><span>Listed bills</span><strong id="pr-count">0</strong></div>
+      <div><span>Taxable value</span><strong id="pr-taxable">₹0.00</strong></div>
+      <div><span>Total GST</span><strong id="pr-tax">₹0.00</strong></div>
+      <div><span>Purchase total</span><strong id="pr-grand">₹0.00</strong></div>
+    </div>
+    <div class="ob-toolbar reg-toolbar">
+      <input class="hsearch" id="pr-search" placeholder="Search supplier, bill no, GSTIN, mobile or notes..." oninput="renderPurchaseRegister()">
+      <label>FY <select id="pr-fy" onchange="renderPurchaseRegister()"><option value="">All FY</option></select></label>
+      <label>From <input type="date" id="pr-from" onchange="renderPurchaseRegister()"></label>
+      <label>To <input type="date" id="pr-to" onchange="renderPurchaseRegister()"></label>
+      <button class="fclr" onclick="clearPurchaseRegisterFilters()">✕ Clear</button>
+    </div>
+    <div class="htw reg-table-wrap">
+      <table class="htable reg-table">
+        <thead><tr><th>Supplier Bill No</th><th>Date</th><th>Supplier / GSTIN</th><th>Mobile</th><th class="reg-money">Taxable</th><th class="reg-money">CGST</th><th class="reg-money">SGST</th><th class="reg-money">IGST</th><th class="reg-money">Bill Total</th><th>Action</th></tr></thead>
+        <tbody id="pr-body"></tbody>
+      </table>
+      <div class="hfoot reg-foot" id="pr-foot"></div>
+    </div>
+    <div class="reg-note"><b>Register only.</b> These entries do not change product stock, determine ITC eligibility, create a payment, or upload anything to the GST portal. Your CA can review the figures later for the appropriate return workflow.</div>
+  </div>
+</div>
+
+<!-- PURCHASE BILL ENTRY / READ-ONLY VIEW -->
+<div class="xoverlay" id="purchaseModal">
+  <div class="xbox medium purchase-box">
+    <div class="xbar"><span id="p-modal-title">New Purchase Bill<span class="xsubhead">One bill-wise GST summary; no product-wise stock entry.</span></span><button class="xclose" onclick="closePurchaseModal()">✕ Close</button></div>
+    <div class="xbody">
+      <input type="hidden" id="p-id">
+      <div class="fr s"><div class="field"><label>Supplier Name*</label><input id="p-supplier" list="purchase-supplier-list" placeholder="Type or select supplier" oninput="autofillPurchaseSupplier()" autocomplete="off"><datalist id="purchase-supplier-list"></datalist></div></div>
+      <div class="fr">
+        <div class="field"><label>Supplier GSTIN</label><input id="p-sgstin" maxlength="15" placeholder="15-character GSTIN"></div>
+        <div class="field"><label>Supplier Mobile</label><input id="p-smobile" inputmode="tel" placeholder="Optional"></div>
+      </div>
+      <div class="fr">
+        <div class="field"><label>Supplier Bill No.*</label><input id="p-billno" placeholder="Number shown on supplier bill"></div>
+        <div class="field"><label>Bill Date*</label><input type="date" id="p-date"></div>
+      </div>
+      <div class="fr">
+        <div class="field"><label>Taxable Value ₹</label><input type="number" min="0" step="0.01" id="p-taxable" value="0" oninput="recalcPurchaseTotal()"></div>
+        <div class="field"><label>CGST ₹</label><input type="number" min="0" step="0.01" id="p-cgst" value="0" oninput="recalcPurchaseTotal()"></div>
+      </div>
+      <div class="fr">
+        <div class="field"><label>SGST ₹</label><input type="number" min="0" step="0.01" id="p-sgst" value="0" oninput="recalcPurchaseTotal()"></div>
+        <div class="field"><label>IGST ₹</label><input type="number" min="0" step="0.01" id="p-igst" value="0" oninput="recalcPurchaseTotal()"></div>
+      </div>
+      <div class="fr s"><div class="field"><label>Supplier Bill Total ₹</label><input type="number" min="0" step="0.01" id="p-grand" value="0.00" oninput="markPurchaseTotalManual()"><div class="hint" id="p-total-hint"></div><button type="button" class="xlink owner-only" onclick="resetPurchaseTotalAuto()">Use taxable + GST total</button></div></div>
+      <div class="fr s"><div class="field"><label>Notes <span class="opt">(internal register note)</span></label><textarea id="p-notes" placeholder="Optional purchase/bill notes" style="min-height:65px"></textarea></div></div>
+      <div class="noteBox">Enter the amounts shown on the supplier bill. The total can be adjusted for other charges, cess or round-off. This entry does not decide whether GST credit is eligible.</div>
+    </div>
+    <div class="xfoot"><button class="btn btn-o btn-sm owner-only" id="p-delete" style="display:none;color:var(--red)" onclick="deletePurchase(document.getElementById('p-id').value)">🗑 Delete Purchase Bill</button><div class="xf-right"><button class="btn btn-o" onclick="closePurchaseModal()">Cancel</button><button class="btn btn-p owner-only" id="p-save" onclick="savePurchase()">💾 Save Purchase Bill</button></div></div>
+  </div>
+</div>
+
 </div>
 
 <div class="loverlay" id="loading">
@@ -1929,7 +2058,7 @@ function applyPrefill() {
 // TABS
 // ═══════════════════════════════════════════════════
 function switchTab(t) {
-  ["orders","customers","products","gstnew","gsthist","new","history","quot","qhist","prof","phist","settings"].forEach(x=>{
+  ["orders","customers","products","gstnew","gsthist","new","history","quot","qhist","prof","phist","sales","purchases","settings"].forEach(x=>{
     document.getElementById("panel-"+x).classList.remove("active");
     document.getElementById("tab-"+x).classList.remove("active");
   });
@@ -1943,6 +2072,8 @@ function switchTab(t) {
   if(t==="customers") loadCustomers();
   if(t==="products") loadProducts();
   if(t==="gsthist") loadGstHist();
+  if(t==="sales") renderSalesRegister();
+  if(t==="purchases") loadPurchases();
   if(t==="prof") refreshPFProductList();
   if(t==="settings") fillSettingsForm();
   if(t==="gstnew") recalcGst();
@@ -4491,19 +4622,19 @@ function applyRolePermissions(){
   document.querySelectorAll(".owner-only,[data-owner-only]").forEach(el=>{el.classList.toggle("owner-hidden",!owner);});
   // Mark controls in the original modules without changing their print code.
   // View, history, search, export and print actions remain available to staff.
-  const mutation= /\b(?:saveInv|editInv|delInv|saveQuot|editQuot|delQuot|saveProf|editProf|delProf|clearForm|clearQForm|clearPForm|addRow|remRow|addQRow|remQRow|addPRow|remPRow|saveGst|editGst|delGst|saveOrderFromModal|deleteOrder|changeOrderStatus|openChoiceModal|openTransportFromOrder|openGstFromOrder|saveSettings|resetSettings|saveCustomer|deleteCustomer|deleteSelectedTransport|deleteAllTransport|saveProduct|deleteProduct|rebuildProductsFromDocuments)\s*\(/;
+  const mutation= /\b(?:saveInv|editInv|delInv|saveQuot|editQuot|delQuot|saveProf|editProf|delProf|clearForm|clearQForm|clearPForm|addRow|remRow|addQRow|remQRow|addPRow|remPRow|saveGst|editGst|delGst|saveOrderFromModal|deleteOrder|changeOrderStatus|openChoiceModal|openTransportFromOrder|openGstFromOrder|saveSettings|resetSettings|saveCustomer|deleteCustomer|deleteSelectedTransport|deleteAllTransport|saveProduct|deleteProduct|rebuildProductsFromDocuments|savePurchase|deletePurchase|resetPurchaseTotalAuto)\s*\(/;
   document.querySelectorAll("[onclick]").forEach(el=>{
     const code=el.getAttribute("onclick")||"";
-    if(mutation.test(code)||/\bopenOrderModal\s*\(\s*\)/.test(code))el.classList.add("owner-action");
+    if(mutation.test(code)||/\b(?:openOrderModal|openPurchaseModal)\s*\(\s*\)/.test(code))el.classList.add("owner-action");
   });
-  document.querySelectorAll("#orderModal input,#orderModal select,#orderModal textarea,#customerModal input,#customerModal select,#customerModal textarea,#productModal input,#productModal select,#productModal textarea").forEach(el=>{el.disabled=!owner;});
+  document.querySelectorAll("#orderModal input,#orderModal select,#orderModal textarea,#customerModal input,#customerModal select,#customerModal textarea,#productModal input,#productModal select,#productModal textarea,#purchaseModal input,#purchaseModal select,#purchaseModal textarea").forEach(el=>{el.disabled=!owner;});
   ["#panel-new","#panel-quot","#panel-prof","#panel-gstnew","#panel-settings"].forEach(sel=>{
     document.querySelectorAll(sel+" input,"+sel+" select,"+sel+" textarea").forEach(el=>{el.disabled=!owner;});
   });
   document.querySelectorAll(".ob-status-select").forEach(el=>{el.disabled=!owner;});
   // Staff may open an existing order/customer to inspect it, but not its
   // item editor or save/delete buttons. Close/cancel remains available.
-  document.querySelectorAll("#orderModal button,#customerModal button,#productModal button").forEach(el=>{
+  document.querySelectorAll("#orderModal button,#customerModal button,#productModal button,#purchaseModal button").forEach(el=>{
     if(!el.classList.contains("xclose")&&!el.classList.contains("owner-only")&&!el.classList.contains("view-only")&&!/close|Cancel/i.test(el.textContent))el.disabled=!owner;
   });
   if(!owner){const active=document.querySelector(".panel.active");if(active&&["panel-gstnew","panel-new","panel-quot","panel-prof","panel-settings"].includes(active.id))switchTab("orders");}
@@ -4536,10 +4667,10 @@ function demoApi(path,options={}){
     if(method==="POST"){localSet(key,{company:body.value||body.data||APP_SETTINGS});return Promise.resolve({status:"ok"});}
   }
   let rows=localGet(key,[]);
-  const idKey=resource==="customers"||resource==="products"?"id":resource==="orders"?"orderNo":resource==="gst-invoices"?"invoiceNo":resource==="invoices"?"invoiceNo":resource==="quotations"?"quotNo":"profNo";
+  const idKey=resource==="customers"||resource==="products"||resource==="purchases"?"id":resource==="orders"?"orderNo":resource==="gst-invoices"?"invoiceNo":resource==="invoices"?"invoiceNo":resource==="quotations"?"quotNo":"profNo";
   if(method==="GET")return Promise.resolve({rows:rows.map(r=>demoResourceRow(resource,r))});
   if(method==="POST"){
-    const d=body.data||body;if((resource==="customers"||resource==="products")&&!d.id)d.id=resource+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+    const d=body.data||body;if((resource==="customers"||resource==="products"||resource==="purchases")&&!d.id)d.id=resource+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
     const id=String(d[idKey]||"");
     const idx=rows.findIndex(x=>String(x[idKey])===id);if(idx>=0)rows[idx]=cloneObj(d);else rows.unshift(cloneObj(d));
     localSet(key,rows);return Promise.resolve({status:"ok",row:demoResourceRow(resource,d)});
@@ -4554,6 +4685,7 @@ function demoApi(path,options={}){
 function demoResourceRow(resource,d){
   if(resource==="customers")return Object.assign({},d,{customer_name:d.name,data:d});
   if(resource==="products")return Object.assign({},d,{product_name:d.name,data:d});
+  if(resource==="purchases")return Object.assign({},d,{purchase_no:d.purchaseNo,purchase_date:d.purchaseDate,supplier_name:d.supplierName,supplier_gstin:d.supplierGstin,supplier_mobile:d.supplierMobile,grand_total:d.grand,data:d});
   if(resource==="orders")return Object.assign({},d,{order_no:d.orderNo,order_date:d.orderDate,customer_name:d.clientName,grand_total:d.subtotal,data:d});
   if(resource==="gst-invoices")return Object.assign({},d,{invoice_no:d.invoiceNo,invoice_date:d.invoiceDate,customer_name:d.clientName,grand_total:d.grand,data:d});
   if(resource==="invoices")return Object.assign({},d,{created_at:d.timestamp,invoice_no:d.invoiceNo,invoice_date:d.invoiceDate,
@@ -5734,6 +5866,206 @@ function exportGstExcel(list,kind){
 }
 function exportAllGstExcel(){exportGstExcel(allGstHist.slice(),"all");}
 
+// ═══════════════════════════════════════════════════════════════
+// SALES + BUYING REGISTERS
+// Sales is derived only from formal GST invoices. Purchases are
+// bill-wise records stored independently from stock and GST filing.
+// ═══════════════════════════════════════════════════════════════
+var allPurchases=[];
+var purchaseTotalManual=false;
+
+function registerSum(list,key){return round2((list||[]).reduce((sum,row)=>sum+num(row[key]),0));}
+function registerTax(row){return round2(num(row.cgst)+num(row.sgst)+num(row.igst));}
+function registerDateSort(a,b,key){
+  return String(b[key]||"").localeCompare(String(a[key]||""))||String(b.createdAt||b.timestamp||"").localeCompare(String(a.createdAt||a.timestamp||""));
+}
+function registerFilterMatch(row,dateKey,searchFields,prefix){
+  const q=(document.getElementById(prefix+"-search")?.value||"").trim().toLowerCase();
+  const fy=document.getElementById(prefix+"-fy")?.value||"";
+  const from=document.getElementById(prefix+"-from")?.value||"";
+  const to=document.getElementById(prefix+"-to")?.value||"";
+  const date=isoDate(row[dateKey]);
+  if(fy&&fyOf(date)!==fy)return false;
+  if(from&&(!date||date<from))return false;
+  if(to&&(!date||date>to))return false;
+  if(q&&!searchFields.map(key=>row[key]).join(" ").toLowerCase().includes(q))return false;
+  return true;
+}
+function clearRegisterFilters(prefix,render){
+  ["search","fy","from","to"].forEach(key=>{const el=document.getElementById(prefix+"-"+key);if(el)el.value="";});
+  render();
+}
+function registerTotals(list){
+  return {taxable:registerSum(list,"taxable"),cgst:registerSum(list,"cgst"),sgst:registerSum(list,"sgst"),igst:registerSum(list,"igst"),tax:round2((list||[]).reduce((sum,row)=>sum+registerTax(row),0)),grand:registerSum(list,"grand")};
+}
+function updateRegisterSummary(prefix,list,all){
+  const totals=registerTotals(list);
+  const values={count:list.length,taxable:inr(totals.taxable),tax:inr(totals.tax),grand:inr(totals.grand)};
+  Object.keys(values).forEach(key=>{const el=document.getElementById(prefix+"-"+key);if(el)el.textContent=values[key];});
+  const foot=document.getElementById(prefix+"-foot");
+  if(foot)foot.innerHTML=`<span>Showing <strong>${list.length}</strong> of <strong>${all.length}</strong> records</span><span>Taxable <strong>${inr(totals.taxable)}</strong> · CGST <strong>${inr(totals.cgst)}</strong> · SGST <strong>${inr(totals.sgst)}</strong> · IGST <strong>${inr(totals.igst)}</strong> · Total <strong>${inr(totals.grand)}</strong></span>`;
+  return totals;
+}
+
+// ═══ SALES REGISTER — FORMAL GST INVOICES ONLY ═══
+function filteredSalesRegister(){
+  syncFY("sr-fy",allGstHist,"invoiceDate");
+  return allGstHist.filter(d=>registerFilterMatch(d,"invoiceDate",["invoiceNo","clientName","clientGstin","clientLocation","placeOfSupply","orderNo"],"sr")).sort((a,b)=>registerDateSort(a,b,"invoiceDate"));
+}
+function renderSalesRegister(){
+  const body=document.getElementById("sr-body");if(!body)return;
+  const list=filteredSalesRegister();
+  body.innerHTML=list.length?list.map(d=>`<tr><td><span class="badge">${esc(d.invoiceNo)}</span></td><td class="xnowrap">${esc(fmtDate(d.invoiceDate))}</td>
+    <td><strong>${esc(d.clientName)}</strong>${d.clientGstin?`<br><span class="xmuted">${esc(d.clientGstin)}</span>`:""}</td>
+    <td>${esc(d.placeOfSupply||stateName(d.placeOfSupplyState)||"—")}</td>
+    <td class="reg-money">${inr(d.taxable)}</td><td class="reg-money">${inr(d.cgst)}</td><td class="reg-money">${inr(d.sgst)}</td><td class="reg-money">${inr(d.igst)}</td><td class="reg-money"><strong>${inr(d.grand)}</strong></td>
+    <td><button class="vbtn" onclick="viewGst('${escArg(d.invoiceNo)}')">View</button></td></tr>`).join(""):'<tr><td colspan="10"><div class="empty"><div class="ei">🧾</div><p>No formal GST invoices match this register view.</p></div></td></tr>';
+  updateRegisterSummary("sr",list,allGstHist);
+}
+function clearSalesRegisterFilters(){clearRegisterFilters("sr",renderSalesRegister);}
+async function refreshSalesRegister(){await loadGstHist();renderSalesRegister();}
+function exportSalesRegisterExcel(){
+  const list=filteredSalesRegister();
+  exportToXlsx(list.map(d=>({"Invoice No":d.invoiceNo,"Invoice Date":fmtDate(d.invoiceDate),"Customer":d.clientName,"Customer GSTIN":d.clientGstin,"Place of Supply":d.placeOfSupply||stateName(d.placeOfSupplyState),"Order No":d.orderNo||"","Taxable Value":num(d.taxable).toFixed(2),"CGST":num(d.cgst).toFixed(2),"SGST":num(d.sgst).toFixed(2),"IGST":num(d.igst).toFixed(2),"Total GST":registerTax(d).toFixed(2),"Net Amount":num(d.grand).toFixed(2)})),"Sales Register","jigar-sales-register-"+todayLocal()+".xlsx");
+}
+
+// ═══ PURCHASE STORAGE ═══
+function normalizePurchase(r){
+  r=r||{};const d=r.data?Object.assign({},r.data):Object.assign({},r);
+  const taxable=num(d.taxable!==undefined?d.taxable:r.taxable_amount),cgst=num(d.cgst),sgst=num(d.sgst),igst=num(d.igst);
+  return {id:String(d.id||r.id||""),purchaseNo:String(d.purchaseNo||r.purchase_no||""),purchaseDate:isoDate(d.purchaseDate||r.purchase_date||""),
+    supplierName:String(d.supplierName||r.supplier_name||""),supplierGstin:String(d.supplierGstin||r.supplier_gstin||""),supplierMobile:String(d.supplierMobile||r.supplier_mobile||""),
+    taxable:taxable,cgst:cgst,sgst:sgst,igst:igst,grand:num(d.grand!==undefined?d.grand:(r.grand_total!==undefined?r.grand_total:round2(taxable+cgst+sgst+igst))),
+    notes:String(d.notes||""),createdAt:d.createdAt||r.created_at||d.timestamp||"",updatedAt:d.updatedAt||r.updated_at||""};
+}
+function findPurchase(id){return allPurchases.find(p=>String(p.id)===String(id));}
+function purchaseCacheKey(){return DEMO_MODE?"je_demo_purchases_cache":"je_purchases_cache";}
+function sortPurchases(){allPurchases.sort((a,b)=>registerDateSort(a,b,"purchaseDate")||String(b.purchaseNo).localeCompare(String(a.purchaseNo)));}
+async function loadPurchases(){
+  const cached=localGet(purchaseCacheKey(),[]);if(cached.length){allPurchases=cached.map(normalizePurchase);sortPurchases();renderPurchaseRegister();}
+  try{
+    const res=await apiFetch("/api/purchases");allPurchases=(res.rows||[]).map(normalizePurchase);sortPurchases();localSet(purchaseCacheKey(),allPurchases);renderPurchaseRegister();
+  }catch(e){console.warn("Buying Register server unavailable:",e.message);renderPurchaseRegister();}
+}
+function upsertPurchaseLocal(purchase){
+  const index=allPurchases.findIndex(p=>String(p.id)===String(purchase.id));
+  if(index>=0)allPurchases[index]=purchase;else allPurchases.unshift(purchase);
+  sortPurchases();localSet(purchaseCacheKey(),allPurchases);renderPurchaseRegister();
+}
+async function savePurchaseRecord(purchase){await apiFetch("/api/purchases",{method:"POST",body:{data:purchase}});upsertPurchaseLocal(purchase);}
+
+// ═══ BUYING / PURCHASE REGISTER ═══
+function filteredPurchaseRegister(){
+  syncFY("pr-fy",allPurchases,"purchaseDate");
+  return allPurchases.filter(p=>registerFilterMatch(p,"purchaseDate",["purchaseNo","supplierName","supplierGstin","supplierMobile","notes"],"pr")).sort((a,b)=>registerDateSort(a,b,"purchaseDate"));
+}
+function purchaseSupplierMap(){
+  const map={};allPurchases.slice().sort((a,b)=>registerDateSort(a,b,"purchaseDate")).forEach(p=>{
+    const key=p.supplierName.trim().toLowerCase();if(key&&!map[key])map[key]={name:p.supplierName,gstin:p.supplierGstin,mobile:p.supplierMobile};
+  });return map;
+}
+function refreshPurchaseSupplierSuggestions(){
+  const list=document.getElementById("purchase-supplier-list");if(!list)return;
+  list.innerHTML=Object.values(purchaseSupplierMap()).map(s=>`<option value="${esc(s.name)}">`).join("");
+}
+function renderPurchaseRegister(){
+  const body=document.getElementById("pr-body");if(!body)return;
+  const list=filteredPurchaseRegister();refreshPurchaseSupplierSuggestions();
+  body.innerHTML=list.length?list.map(p=>`<tr><td><span class="badge">${esc(p.purchaseNo)}</span></td><td class="xnowrap">${esc(fmtDate(p.purchaseDate))}</td>
+    <td><strong>${esc(p.supplierName)}</strong>${p.supplierGstin?`<br><span class="xmuted">${esc(p.supplierGstin)}</span>`:""}</td><td>${esc(p.supplierMobile||"—")}</td>
+    <td class="reg-money">${inr(p.taxable)}</td><td class="reg-money">${inr(p.cgst)}</td><td class="reg-money">${inr(p.sgst)}</td><td class="reg-money">${inr(p.igst)}</td><td class="reg-money"><strong>${inr(p.grand)}</strong></td>
+    <td><button class="${userIsOwner()?"ebtn":"vbtn"}" onclick="openPurchaseModal('${escArg(p.id)}')">${userIsOwner()?"Edit":"View"}</button></td></tr>`).join(""):'<tr><td colspan="10"><div class="empty"><div class="ei">🛒</div><p>No purchase bills match. The owner can add one using New Purchase Bill.</p></div></td></tr>';
+  updateRegisterSummary("pr",list,allPurchases);applyRolePermissions();
+}
+function clearPurchaseRegisterFilters(){clearRegisterFilters("pr",renderPurchaseRegister);}
+function newPurchaseId(){
+  try{if(window.crypto&&crypto.randomUUID)return "purchase-"+crypto.randomUUID();}catch(e){}
+  return "purchase-"+Date.now()+"-"+Math.random().toString(36).slice(2,9);
+}
+function purchaseAutoTotal(){return round2(["p-taxable","p-cgst","p-sgst","p-igst"].reduce((sum,id)=>sum+num(document.getElementById(id)?.value),0));}
+function updatePurchaseTotalHint(){
+  const hint=document.getElementById("p-total-hint");if(!hint)return;
+  hint.textContent=purchaseTotalManual?"Manual bill total is retained for other charges, cess or round-off.":"Total follows taxable value + CGST + SGST + IGST until you edit it.";
+}
+function recalcPurchaseTotal(){
+  if(!purchaseTotalManual){const el=document.getElementById("p-grand");if(el)el.value=purchaseAutoTotal().toFixed(2);}
+  updatePurchaseTotalHint();
+}
+function markPurchaseTotalManual(){purchaseTotalManual=true;updatePurchaseTotalHint();}
+function resetPurchaseTotalAuto(){if(!userIsOwner())return;purchaseTotalManual=false;recalcPurchaseTotal();}
+function autofillPurchaseSupplier(){
+  const name=(document.getElementById("p-supplier")?.value||"").trim().toLowerCase();const supplier=purchaseSupplierMap()[name];if(!supplier)return;
+  document.getElementById("p-sgstin").value=supplier.gstin||"";document.getElementById("p-smobile").value=supplier.mobile||"";
+}
+function openPurchaseModal(id){
+  if(!id&&!ownerRequired())return;
+  const existing=id?findPurchase(id):null;if(id&&!existing){showToast("Purchase bill not found.","error");return;}
+  const p=existing||{id:"",purchaseNo:"",purchaseDate:todayLocal(),supplierName:"",supplierGstin:"",supplierMobile:"",taxable:0,cgst:0,sgst:0,igst:0,grand:0,notes:""};
+  document.getElementById("p-modal-title").innerHTML=(existing?(userIsOwner()?"Edit Purchase Bill":"View Purchase Bill"):"New Purchase Bill")+'<span class="xsubhead">'+(existing&&!userIsOwner()?"Read-only view. Register printing and Excel export remain available.":"One bill-wise GST summary; no product-wise stock entry.")+"</span>";
+  const values={"p-id":p.id,"p-billno":p.purchaseNo,"p-date":p.purchaseDate,"p-supplier":p.supplierName,"p-sgstin":p.supplierGstin,"p-smobile":p.supplierMobile,"p-taxable":p.taxable,"p-cgst":p.cgst,"p-sgst":p.sgst,"p-igst":p.igst,"p-notes":p.notes};
+  Object.keys(values).forEach(key=>{document.getElementById(key).value=values[key];});
+  purchaseTotalManual=false;const auto=purchaseAutoTotal();purchaseTotalManual=existing&&Math.abs(num(p.grand)-auto)>=0.005;
+  document.getElementById("p-grand").value=num(p.grand).toFixed(2);updatePurchaseTotalHint();
+  document.getElementById("p-delete").style.display=existing?"inline-block":"none";
+  refreshPurchaseSupplierSuggestions();document.getElementById("purchaseModal").classList.add("open");applyRolePermissions();
+  setTimeout(()=>{if(!existing&&(!window.matchMedia||window.matchMedia("(min-width:701px)").matches))document.getElementById("p-supplier").focus();},70);
+}
+function closePurchaseModal(){document.getElementById("purchaseModal")?.classList.remove("open");}
+function purchaseFromForm(existing){
+  const val=id=>document.getElementById(id)?.value.trim()||"";const now=new Date().toISOString();
+  return {id:existing?existing.id:(val("p-id")||newPurchaseId()),purchaseNo:val("p-billno"),purchaseDate:document.getElementById("p-date").value,
+    supplierName:val("p-supplier"),supplierGstin:val("p-sgstin").toUpperCase(),supplierMobile:val("p-smobile"),
+    taxable:round2(val("p-taxable")),cgst:round2(val("p-cgst")),sgst:round2(val("p-sgst")),igst:round2(val("p-igst")),grand:round2(val("p-grand")),notes:val("p-notes"),
+    createdAt:existing?existing.createdAt||now:now,updatedAt:now};
+}
+function validatePurchase(p){
+  if(!p.supplierName){showToast("Please enter the supplier name.","error");return false;}
+  if(!p.purchaseNo){showToast("Please enter the supplier bill number.","error");return false;}
+  if(!p.purchaseDate){showToast("Please select the supplier bill date.","error");return false;}
+  if(p.supplierGstin&&!/^[0-9A-Z]{15}$/.test(p.supplierGstin)){showToast("Supplier GSTIN should be 15 letters/digits, or leave it blank.","error");return false;}
+  if([p.taxable,p.cgst,p.sgst,p.igst,p.grand].some(value=>value<0)){showToast("Purchase values cannot be negative in this bill-wise register.","error");return false;}
+  return true;
+}
+async function savePurchase(){
+  if(!ownerRequired())return;if(window._purchaseSaving)return;
+  const id=document.getElementById("p-id").value,existing=id?findPurchase(id):null,p=purchaseFromForm(existing);if(!validatePurchase(p))return;
+  const duplicate=allPurchases.find(row=>String(row.id)!==String(p.id)&&row.supplierName.trim().toLowerCase()===p.supplierName.toLowerCase()&&row.purchaseNo.trim().toLowerCase()===p.purchaseNo.toLowerCase()&&fyOf(row.purchaseDate)===fyOf(p.purchaseDate));
+  if(duplicate&&!confirm("A bill with this supplier, bill number and financial year already exists ("+fmtDate(duplicate.purchaseDate)+"). Save this as another entry?"))return;
+  window._purchaseSaving=true;setLoading(true,"Saving purchase bill...");
+  try{await savePurchaseRecord(p);document.getElementById("p-id").value=p.id;closePurchaseModal();showToast("Purchase bill "+p.purchaseNo+" saved.","success");}
+  catch(e){showToast("Purchase save failed: "+e.message,"error");}
+  finally{window._purchaseSaving=false;setLoading(false);}
+}
+async function deletePurchase(id){
+  if(!ownerRequired())return;const p=findPurchase(id);if(!p||!confirm("Delete purchase bill "+p.purchaseNo+" from "+p.supplierName+"? This does not delete any supplier invoice file or other module."))return;
+  setLoading(true,"Deleting purchase bill...");
+  try{await apiFetch("/api/purchases?id="+encodeURIComponent(p.id),{method:"DELETE",body:{id:p.id}});allPurchases=allPurchases.filter(row=>String(row.id)!==String(p.id));localSet(purchaseCacheKey(),allPurchases);closePurchaseModal();renderPurchaseRegister();showToast("Purchase bill deleted.","success");}
+  catch(e){showToast("Delete failed: "+e.message,"error");}finally{setLoading(false);}
+}
+function exportPurchaseRegisterExcel(){
+  const list=filteredPurchaseRegister();
+  exportToXlsx(list.map(p=>({"Supplier Bill No":p.purchaseNo,"Bill Date":fmtDate(p.purchaseDate),"Supplier":p.supplierName,"Supplier GSTIN":p.supplierGstin,"Supplier Mobile":p.supplierMobile,"Taxable Value":num(p.taxable).toFixed(2),"CGST":num(p.cgst).toFixed(2),"SGST":num(p.sgst).toFixed(2),"IGST":num(p.igst).toFixed(2),"Total GST":registerTax(p).toFixed(2),"Bill Total":num(p.grand).toFixed(2),"Notes":p.notes})),"Buying Register","jigar-buying-register-"+todayLocal()+".xlsx");
+}
+
+// ═══ PRINTABLE REGISTER VIEWS ═══
+function registerPrintFilterText(prefix){
+  const search=document.getElementById(prefix+"-search")?.value.trim()||"",fy=document.getElementById(prefix+"-fy")?.value||"",from=document.getElementById(prefix+"-from")?.value||"",to=document.getElementById(prefix+"-to")?.value||"";
+  const parts=[];if(fy)parts.push("FY "+fy);if(from)parts.push("From "+fmtDate(from));if(to)parts.push("To "+fmtDate(to));if(search)parts.push("Search: "+search);return parts.length?parts.join(" · "):"All saved records";
+}
+function buildRegisterPrintHTML(kind){
+  const sales=kind==="sales",list=sales?filteredSalesRegister():filteredPurchaseRegister(),totals=registerTotals(list),title=sales?"Sales Register":"Buying / Purchase Register";
+  const rows=list.map(d=>{const no=sales?d.invoiceNo:d.purchaseNo,date=sales?d.invoiceDate:d.purchaseDate,name=sales?d.clientName:d.supplierName,gstin=sales?d.clientGstin:d.supplierGstin,detail=sales?(d.placeOfSupply||stateName(d.placeOfSupplyState)||"—"):(d.supplierMobile||"—");return `<tr><td>${esc(no)}</td><td>${esc(fmtDate(date))}</td><td><b>${esc(name)}</b>${gstin?`<br><small>${esc(gstin)}</small>`:""}</td><td>${esc(detail)}</td><td class="money">${inr(d.taxable)}</td><td class="money">${inr(d.cgst)}</td><td class="money">${inr(d.sgst)}</td><td class="money">${inr(d.igst)}</td><td class="money"><b>${inr(d.grand)}</b></td></tr>`;}).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(APP_SETTINGS.name||"Jigar Enterprise")} — ${title}</title><style>
+    @page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172131;font-size:10px;margin:0}h1{font-size:21px;margin:0 0 3px}h2{font-size:15px;margin:0 0 5px}.meta{color:#596578;margin:3px 0;line-height:1.5}.rule{border-top:2px solid #172131;margin:10px 0}table{border-collapse:collapse;width:100%}th{background:#e9edf3;text-align:left;font-size:8px;text-transform:uppercase;letter-spacing:.3px}th,td{border:1px solid #c9d0da;padding:5px 6px;vertical-align:top}td.money,th.money{text-align:right;white-space:nowrap}tr.total td{font-weight:bold;background:#f3f5f8}.note{margin-top:10px;color:#596578;line-height:1.5}.empty{text-align:center;padding:22px;color:#596578}small{color:#596578}</style></head><body>
+    <h1>${esc(APP_SETTINGS.name||"JIGAR ENTERPRISE")}</h1><div class="meta">${APP_SETTINGS.gstin?"GSTIN: "+esc(APP_SETTINGS.gstin):""}</div><h2>${title}</h2><div class="meta">${esc(registerPrintFilterText(sales?"sr":"pr"))} · ${list.length} record(s)</div><div class="rule"></div>
+    <table><thead><tr><th>${sales?"Invoice No":"Supplier Bill No"}</th><th>Date</th><th>${sales?"Customer":"Supplier"}</th><th>${sales?"Place of Supply":"Mobile"}</th><th class="money">Taxable</th><th class="money">CGST</th><th class="money">SGST</th><th class="money">IGST</th><th class="money">Total</th></tr></thead><tbody>${rows||`<tr><td colspan="9" class="empty">No records in this view.</td></tr>`}<tr class="total"><td colspan="4">Filtered totals</td><td class="money">${inr(totals.taxable)}</td><td class="money">${inr(totals.cgst)}</td><td class="money">${inr(totals.sgst)}</td><td class="money">${inr(totals.igst)}</td><td class="money">${inr(totals.grand)}</td></tr></tbody></table>
+    <div class="note">${sales?"Source: saved formal GST invoices only. Transport invoices, quotations and proformas are not included.":"Bill-wise purchase records only. This report is not an ITC claim, stock statement or GST return."}</div></body></html>`;
+}
+function previewRegister(kind){
+  const sales=kind==="sales";window._activeGstPrint=null;document.getElementById("mtitle").textContent=sales?"Sales Register Preview":"Buying Register Preview";
+  document.getElementById("pif").srcdoc=buildRegisterPrintHTML(kind);document.getElementById("modal").classList.add("open");
+}
+
 
 // ═══ FORMAL GST TAX INVOICE — SELF-CONTAINED PRINT / PDF ═══
 function gstUpiPayload(c,amount){
@@ -6350,10 +6682,10 @@ async function initUpgrade(){
   fillUpgradeStateSelects();
   if(!UPGRADE_READY){
     UPGRADE_READY=true;
-    [["orderModal","closeOrderModal"],["choiceModal","closeChoiceModal"],["customerModal","closeCustomerModal"],["customerDetailModal","closeCustomerDetails"],["productModal","closeProductModal"],["gstPrintModal","closeGstPrintDialog"]].forEach(([id,close])=>{
+    [["orderModal","closeOrderModal"],["choiceModal","closeChoiceModal"],["customerModal","closeCustomerModal"],["customerDetailModal","closeCustomerDetails"],["productModal","closeProductModal"],["purchaseModal","closePurchaseModal"],["gstPrintModal","closeGstPrintDialog"]].forEach(([id,close])=>{
       const el=document.getElementById(id);if(el)el.addEventListener("click",function(e){if(e.target===this)window[close]();});
     });
-    document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeOrderModal();closeChoiceModal();closeCustomerModal();closeCustomerDetails();closeProductModal();closeGstPrintDialog();closeSideMenu();}});
+    document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeOrderModal();closeChoiceModal();closeCustomerModal();closeCustomerDetails();closeProductModal();closePurchaseModal();closeGstPrintDialog();closeSideMenu();}});
     const demoBtn=document.getElementById("demoBtn"),demoStaffBtn=document.getElementById("demoStaffBtn"),demoNote=document.getElementById("demoNote");
     const previewHost=location.protocol==="file:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/\.e2b\.app$/.test(location.hostname)||typeof supabase==="undefined";
     if(previewHost&&demoBtn){demoBtn.style.display="block";if(demoStaffBtn)demoStaffBtn.style.display="block";if(demoNote)demoNote.style.display="block";}
@@ -6361,9 +6693,9 @@ async function initUpgrade(){
   await loadSettings();
   if(!window._gstFormInitialized){window._gstFormInitialized=true;clearGstForm(true);}
   else{fillSettingsForm();recalcGst();}
-  rebuildUpgradeDirectories();renderOrders();renderGstHist(filteredGst());renderCustomers();renderProducts();
-  await Promise.all([loadOrders(),loadGstHist(),loadCustomers(),loadProducts()]);
-  rebuildUpgradeDirectories();renderOrders();renderGstHist(filteredGst());renderCustomers();renderProducts();applyRolePermissions();
+  rebuildUpgradeDirectories();renderOrders();renderGstHist(filteredGst());renderCustomers();renderProducts();renderSalesRegister();renderPurchaseRegister();
+  await Promise.all([loadOrders(),loadGstHist(),loadCustomers(),loadProducts(),loadPurchases()]);
+  rebuildUpgradeDirectories();renderOrders();renderGstHist(filteredGst());renderCustomers();renderProducts();renderSalesRegister();renderPurchaseRegister();applyRolePermissions();
 }
 // If a restored session opened the app while the appended module was still parsing.
 window.addEventListener("load",function(){if(document.getElementById("app").style.display==="block"&&UPGRADE_READY===false)initUpgrade();});
