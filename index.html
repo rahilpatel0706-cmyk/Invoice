@@ -6640,8 +6640,19 @@ async function wpNew(){
   switchTab('waterpro-new');
 }
 function wpResetSession(){wpQuotes=[];wpEditing=null;wpReady=false;wpFormReady=false;wqEditingOriginalNo=null;}
+// Match the original quotation's existing customer-name blur behavior exactly.
+// Never title-case GSTINs, model codes, product descriptions or other fields.
+function wpInitTitleCase(){
+  const el=document.getElementById('wq-cname');
+  if(!el||el.dataset.tc)return;
+  el.dataset.tc='1';
+  el.addEventListener('blur',()=>{const nv=smartTitleCase(el.value);if(nv!==el.value)el.value=nv;});
+}
+wpInitTitleCase();
+const _wpBaseInit=initWQForm;
+initWQForm=function(){_wpBaseInit();document.getElementById('wq-validity').value='Firm for 10 Days';};
 const _wpBaseClear=clearWQForm;
-clearWQForm=function(skipConfirm){if(!ownerRequired())return;if(!skipConfirm&&!confirm('Clear all WaterPro quotation fields?'))return;wpEditing=null;_wpBaseClear(true);};
+clearWQForm=function(skipConfirm){if(!ownerRequired())return;if(!skipConfirm&&!confirm('Clear all WaterPro quotation fields?'))return;wpEditing=null;_wpBaseClear(true);document.getElementById('wq-validity').value='Firm for 10 Days';};
 const _wpBaseEdit=editWQuot;
 editWQuot=function(no){if(!ownerRequired())return;const d=findWQuot(no);if(!d)return;wpEditing=cloneObj(d);wpFormReady=true;_wpBaseEdit(no);};
 const _wpBaseRow=addWQRow;
