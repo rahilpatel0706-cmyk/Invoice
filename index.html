@@ -866,6 +866,13 @@ select option{background:var(--card);color:var(--text)}
 
 @media(max-width:700px){#panel-waterpro-new input,#panel-waterpro-new select,#panel-waterpro-new textarea,#panel-waterpro input,#panel-waterpro select{font-size:16px!important}#panel-waterpro-new,#panel-waterpro{padding:12px 10px}}
 
+/* Optional per-product description: quotations only; other line-item modules unchanged. */
+#panel-quot .quote-item-details,#panel-waterpro-new .quote-item-details{grid-column:3 / -2;display:flex;flex-direction:column;gap:6px;min-width:0;padding:5px 0 8px;text-align:left}
+#panel-quot .quote-item-details>span,#panel-waterpro-new .quote-item-details>span{display:block;font-size:10px;font-weight:650;color:var(--muted);letter-spacing:.03em}
+#panel-quot .quote-item-details textarea,#panel-waterpro-new .quote-item-details textarea{width:100%;box-sizing:border-box;min-height:66px;padding:9px 10px;resize:vertical;border:1px solid var(--border);border-radius:6px;background:var(--ibg);color:var(--text);font:inherit;font-size:12px;line-height:1.5;text-transform:none}
+#panel-quot .quote-item-details textarea:focus,#panel-waterpro-new .quote-item-details textarea:focus{border-color:var(--orange);outline:2px solid rgba(166,180,255,.15);outline-offset:1px}
+@media(max-width:700px){#panel-quot .quote-item-details,#panel-waterpro-new .quote-item-details{grid-column:1/-1;padding:0}#panel-quot .quote-item-details textarea,#panel-waterpro-new .quote-item-details textarea{font-size:16px;min-height:88px}#panel-quot .quote-item-details>span,#panel-waterpro-new .quote-item-details>span{font-size:10px;text-transform:uppercase;letter-spacing:.05em}}
+
 </style>
 </head>
 <body>
@@ -1113,7 +1120,7 @@ select option{background:var(--card);color:var(--text)}
     <div class="card fw2">
       <div class="ctitle"><span>📦</span> Products / Line Items</div>
       <div class="ph" style="grid-template-columns:28px 0.9fr 1.6fr 0.9fr 84px 62px 72px 96px 32px">
-        <span>#</span><span>HSN</span><span>Description</span><span>Make/Brand</span>
+        <span>#</span><span>HSN</span><span>Product Name</span><span>Make/Brand</span>
         <span class="r">Unit Rate</span><span class="r">Qty</span><span class="r">GST %</span><span class="r">Amount (₹)</span><span></span>
       </div>
       <div class="prows" id="q-prows" style="border:1.5px solid var(--border);border-top:none;border-radius:0 0 7px 7px;overflow:hidden"></div>
@@ -1986,7 +1993,7 @@ select option{background:var(--card);color:var(--text)}
     <div class="card fw2">
       <div class="ctitle"><span>📦</span> Products / Line Items</div>
       <div class="ph" style="grid-template-columns:28px 0.9fr 1.6fr 0.9fr 84px 62px 72px 96px 32px">
-        <span>#</span><span>HSN</span><span>Description</span><span>Make/Brand</span>
+        <span>#</span><span>HSN</span><span>Product Name</span><span>Make/Brand</span>
         <span class="r">Unit Rate</span><span class="r">Qty</span><span class="r">GST %</span><span class="r">Amount (₹)</span><span></span>
       </div>
       <div class="prows" id="wq-prows" style="border:1.5px solid var(--border);border-top:none;border-radius:0 0 7px 7px;overflow:hidden"></div>
@@ -3265,6 +3272,7 @@ function exportQuotExcel(){
   const list=filteredQuot();
   exportToXlsx(list.map(d=>({
     "Quotation No":d.quotNo,"Date":fmtDate(d.date),"Customer":d.cname,
+    "Products / Descriptions":(d.products||[]).map((p,i)=>(i+1)+". "+(p.desc||"")+(p.details?"\n"+p.details:"")).join("\n\n"),
     "Mobile":d.cmobile,"Delivery Address":d.addr,"GSTIN":d.cgstin,
     "Kind Attention":d.attn,"RFQ Ref":d.rfq,"Validity":d.validity,
     "GST Type":d.gstType,"Subtotal (₹)":(+d.subtotal||0).toFixed(2),
@@ -3336,7 +3344,7 @@ function addQRow() {
   d.innerHTML=`
     <div class="rnum">${n}</div>
     <input type="text" placeholder="HSN" id="qh-${n}">
-    <input type="text" placeholder="Description..." id="qd-${n}" list="q-product-list" autocomplete="off" oninput="autofillQProduct(${n})">
+    <input type="text" placeholder="Product name..." id="qd-${n}" list="q-product-list" autocomplete="off" oninput="autofillQProduct(${n})">
     <input type="text" placeholder="Brand/Make" id="qm-${n}">
     <input type="number" class="r" placeholder="0.00" id="qr2-${n}" min="0" oninput="calcQAmt(${n})">
     <input type="number" class="r" placeholder="0" id="qq-${n}" min="0" oninput="calcQAmt(${n})">
@@ -3345,7 +3353,8 @@ function addQRow() {
       <option value="18" selected>18%</option><option value="28">28%</option>
     </select>
     <input class="r" id="qa-${n}" readonly placeholder="0.00">
-    <button class="rmbtn" onclick="remQRow(${n})">−</button>`;
+    <button class="rmbtn" onclick="remQRow(${n})">−</button>
+    <label class="quote-item-details" for="qdetails-${n}"><span>Description (optional)</span><textarea id="qdetails-${n}" rows="2" placeholder="Specifications or other product details, if any"></textarea></label>`;
   document.getElementById("q-prows").appendChild(d);
 }
 
@@ -3369,13 +3378,14 @@ function getQRows() {
     return {
       hsn:  document.getElementById("qh-"+id)?.value||"",
       desc: document.getElementById("qd-"+id)?.value||"",
+      details: document.getElementById("qdetails-"+id)?.value||"",
       make: document.getElementById("qm-"+id)?.value||"",
       rate: document.getElementById("qr2-"+id)?.value||"",
       qty:  document.getElementById("qq-"+id)?.value||"",
       gst:  document.getElementById("qg-"+id)?.value||"18",
       amt:  parseFloat(document.getElementById("qa-"+id)?.value)||0
     };
-  }).filter(r=>r.desc||r.qty||r.rate);
+  }).filter(r=>r.desc||r.qty||r.rate||r.details);
 }
 
 // ─── RECALC ───
@@ -3436,6 +3446,7 @@ function validateQ(d) {
   if(!d.date)   {showToast("Please enter Date.","error");return false;}
   if(!d.cname)  {showToast("Please enter Customer Name.","error");return false;}
   if(!d.products.length){showToast("Add at least one product.","error");return false;}
+  if(d.products.some(p=>!String(p.desc||"").trim())){showToast("Enter a product name for each line item.","error");return false;}
   return true;
 }
 
@@ -3503,7 +3514,7 @@ async function loadQHist() {
       gstType:r.gst_type||"cgst_sgst", subtotal:parseFloat(r.subtotal)||0, pfType:r.pf_type||"included",
       pfAmt:parseFloat(r.pf_amount)||0, cgst:parseFloat(r.cgst)||0, sgst:parseFloat(r.sgst)||0,
       igst:parseFloat(r.igst)||0, grand:parseFloat(r.grand_total)||0, amtWords:r.amount_words||"", terms:r.terms||"",
-      products:(r.products||[]).map(x=>({hsn:x.hsn||"",desc:x.description||"",make:x.make||"",rate:x.unit_rate||"",qty:x.quantity||"",gst:(x.gst_rate!==undefined&&x.gst_rate!==null&&x.gst_rate!=="")?x.gst_rate:(x.gst!==undefined?x.gst:undefined),amt:parseFloat(x.amount)||0}))
+      products:(r.products||[]).map(x=>({hsn:x.hsn||"",desc:x.description||"",details:x.details||"",make:x.make||"",rate:x.unit_rate||"",qty:x.quantity||"",gst:(x.gst_rate!==undefined&&x.gst_rate!==null&&x.gst_rate!=="")?x.gst_rate:(x.gst!==undefined?x.gst:undefined),amt:parseFloat(x.amount)||0}))
     }));
     ssSet("je_quot",allQHist); renderQHist(allQHist); buildQProductDirectory(allQHist);
     if(!qEditingOriginalNo) suggestNo("q-no",allQHist,"quotNo");
@@ -3629,6 +3640,7 @@ function editQuot(no) {
     const n=QRC;
     document.getElementById("qh-"+n).value=p.hsn||"";
     document.getElementById("qd-"+n).value=p.desc||"";
+    document.getElementById("qdetails-"+n).value=p.details||"";
     document.getElementById("qm-"+n).value=p.make||"";
     document.getElementById("qr2-"+n).value=p.rate||"";
     document.getElementById("qq-"+n).value=p.qty||"";
@@ -3682,7 +3694,7 @@ function buildQuotHTML(d) {
     <tr>
       <td style="text-align:center">${i+1}</td>
       <td>${esc(p.hsn)||""}</td>
-      <td><div class="product-title">${esc(p.desc)||""}</div></td>
+      <td><div class="product-title">${esc(p.desc)||""}</div>${String(p.details||"").trim()?`<div class="quote-product-details" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11.5px;font-weight:400;color:#444;margin-top:4px">${esc(p.details)}</div>`:""}</td>
       <td style="text-align:center;font-weight:bold">${esc(p.make)||""}</td>
       <td style="text-align:right">${inr(p.rate)}</td>
       <td style="text-align:center">${esc(p.qty)||""}</td>
@@ -3803,7 +3815,7 @@ function buildQuotHTML(d) {
       <thead><tr>
         <th width="5%" style="text-align:center">Sr.</th>
         <th width="7%">HSN</th>
-        <th width="42%">Description</th>
+        <th width="42%">Product Name</th>
         <th width="9%" style="text-align:center">Make</th>
         <th width="11%" style="text-align:right">Unit Rate</th>
         <th width="4%" style="text-align:center">Qty</th>
@@ -4900,7 +4912,7 @@ function demoResourceRow(resource,d){
   if(resource==="quotations")return Object.assign({},d,{created_at:d.timestamp,quotation_no:d.quotNo,quotation_date:d.date,
     customer_name:d.cname,customer_mobile:d.cmobile,delivery_address:d.addr,customer_gstin:d.cgstin,kind_attention:d.attn,
     rfq_ref:d.rfq,price_validity:d.validity,gst_type:d.gstType,pf_type:d.pfType,pf_amount:d.pfAmt,grand_total:d.grand,amount_words:d.amtWords,
-    products:(d.products||[]).map(p=>({description:p.desc,hsn:p.hsn,make:p.make,unit_rate:p.rate,quantity:p.qty,gst_rate:p.gst,amount:p.amt}))});
+    products:(d.products||[]).map(p=>({description:p.desc,details:p.details||"",hsn:p.hsn,make:p.make,unit_rate:p.rate,quantity:p.qty,gst_rate:p.gst,amount:p.amt}))});
   if(resource==="proformas")return Object.assign({},d,{created_at:d.timestamp,proforma_no:d.profNo,proforma_date:d.date,
     buyer_name:d.bname,buyer_address:d.baddr,buyer_phone:d.bphone,buyer_email:d.bemail,buyer_tax_id:d.btax,
     shipment_mode:d.mode,port_of_loading:d.pol,port_of_discharge:d.pod,fob_total:d.fob,cif_total:d.cif,incoterm:d.incoCode,
@@ -6289,7 +6301,7 @@ function addWQRow() {
   d.innerHTML=`
     <div class="rnum">${n}</div>
     <input type="text" placeholder="HSN" id="wqh-${n}">
-    <input type="text" placeholder="Description..." id="wqd-${n}" list="wq-product-list" autocomplete="off" oninput="autofillWQProduct(${n})">
+    <input type="text" placeholder="Product name..." id="wqd-${n}" list="wq-product-list" autocomplete="off" oninput="autofillWQProduct(${n})">
     <input type="text" placeholder="Brand/Make" id="wqm-${n}">
     <input type="number" class="r" placeholder="0.00" id="wqr2-${n}" min="0" oninput="calcWQAmt(${n})">
     <input type="number" class="r" placeholder="0" id="wqq-${n}" min="0" oninput="calcWQAmt(${n})">
@@ -6298,7 +6310,8 @@ function addWQRow() {
       <option value="18" selected>18%</option><option value="28">28%</option>
     </select>
     <input class="r" id="wqa-${n}" readonly placeholder="0.00">
-    <button class="rmbtn" onclick="remWQRow(${n})">−</button>`;
+    <button class="rmbtn" onclick="remWQRow(${n})">−</button>
+    <label class="quote-item-details" for="wqdetails-${n}"><span>Description (optional)</span><textarea id="wqdetails-${n}" rows="2" placeholder="Specifications or other product details, if any"></textarea></label>`;
   document.getElementById("wq-prows").appendChild(d);
 }
 
@@ -6322,13 +6335,14 @@ function getWQRows() {
     return {
       hsn:  document.getElementById("wqh-"+id)?.value||"",
       desc: document.getElementById("wqd-"+id)?.value||"",
+      details: document.getElementById("wqdetails-"+id)?.value||"",
       make: document.getElementById("wqm-"+id)?.value||"",
       rate: document.getElementById("wqr2-"+id)?.value||"",
       qty:  document.getElementById("wqq-"+id)?.value||"",
       gst:  document.getElementById("wqg-"+id)?.value||"18",
       amt:  parseFloat(document.getElementById("wqa-"+id)?.value)||0
     };
-  }).filter(r=>r.desc||r.qty||r.rate);
+  }).filter(r=>r.desc||r.qty||r.rate||r.details);
 }
 
 function recalcWQ() {
@@ -6387,6 +6401,7 @@ function validateWQ(d) {
   if(!d.date)   {showToast("Please enter Date.","error");return false;}
   if(!d.cname)  {showToast("Please enter Customer Name.","error");return false;}
   if(!d.products.length){showToast("Add at least one product.","error");return false;}
+  if(d.products.some(p=>!String(p.desc||"").trim())){showToast("Enter a product name for each line item.","error");return false;}
   return true;
 }
 
@@ -6528,6 +6543,7 @@ function editWQuot(no) {
     const n=WQRC;
     document.getElementById("wqh-"+n).value=p.hsn||"";
     document.getElementById("wqd-"+n).value=p.desc||"";
+    document.getElementById("wqdetails-"+n).value=p.details||"";
     document.getElementById("wqm-"+n).value=p.make||"";
     document.getElementById("wqr2-"+n).value=p.rate||"";
     document.getElementById("wqq-"+n).value=p.qty||"";
@@ -6570,6 +6586,7 @@ function exportWQuotExcel(){
   const list=filteredWQuot();
   exportToXlsx(list.map(d=>({
     "Quotation No":d.quotNo,"Date":fmtDate(d.date),"Customer":d.cname,
+    "Products / Descriptions":(d.products||[]).map((p,i)=>(i+1)+". "+(p.desc||"")+(p.details?"\n"+p.details:"")).join("\n\n"),
     "Mobile":d.cmobile,"Delivery Address":d.addr,"GSTIN":d.cgstin,
     "Kind Attention":d.attn,"RFQ Ref":d.rfq,"Validity":d.validity,
     "GST Type":d.gstType,"Subtotal (₹)":(+d.subtotal||0).toFixed(2),
@@ -6594,7 +6611,7 @@ function wpNormalize(row){
     d.attn=d.attn||'';d.rfq=d.rfq||'';d.validity=d.validity||(d.validUntil?'Valid until '+fmtDate(d.validUntil):'');
     d.subtotal=d.subtotal??d.taxable??0;d.pfType=d.pfType||'included';d.pfAmt=d.pfAmt||0;d.gstType=d.gstType||(d.clientState==='24'?'cgst_sgst':'igst');
     d.terms=d.terms||[['Delivery',d.delivery],['Payment',d.payment],['Freight / packing',d.freight],['Notes',d.notes]].filter(x=>x[1]).map(([k,v])=>k+': '+v).join('\n');
-    d.products=(d.products||[]).map(p=>Object.assign({},p,{desc:(p.desc||'')+(!d.legacyMapped&&p.details?' — '+p.details:''),make:p.make||'',amt:p.amt??num(p.qty)*num(p.rate)}));
+    d.products=(d.products||[]).map(p=>Object.assign({},p,{desc:(p.desc||''),details:p.details||'',make:p.make||'',amt:p.amt??num(p.qty)*num(p.rate)}));
     d.amtWords=d.amtWords||grandTotalToWords(d.grand);d.legacyMapped=true;
   }
   return d;
@@ -6658,7 +6675,7 @@ editWQuot=function(no){if(!ownerRequired())return;const d=findWQuot(no);if(!d)re
 const _wpBaseRow=addWQRow;
 addWQRow=function(){if(!ownerRequired())return;_wpBaseRow();
   // Same mobile labels and cards as the original quotation module.
-  [['wqh-','HSN','m-hsn'],['wqd-','Description / product','m-desc'],['wqm-','Make / brand','m-make'],['wqr2-','Unit rate ₹','m-rate'],['wqq-','Quantity','m-qty'],['wqg-','GST %','m-gst'],['wqa-','Amount ₹','m-amount']].forEach(([prefix,title,cls])=>{
+  [['wqh-','HSN','m-hsn'],['wqd-','Product Name','m-desc'],['wqm-','Make / brand','m-make'],['wqr2-','Unit rate ₹','m-rate'],['wqq-','Quantity','m-qty'],['wqg-','GST %','m-gst'],['wqa-','Amount ₹','m-amount']].forEach(([prefix,title,cls])=>{
     const input=document.getElementById(prefix+WQRC);const label=document.createElement('label');label.className='m-field '+cls;const caption=document.createElement('span');caption.textContent=title;input.parentNode.insertBefore(label,input);label.append(caption,input);input.setAttribute('autocapitalize','off');if(!input.readOnly)input.setAttribute('enterkeyhint','next');
   });
 };
@@ -6678,7 +6695,7 @@ async function saveWQuot(){
   if(!ownerRequired()||wpBusy)return;if(!wpReady){showToast('Refresh WaterPro history successfully before saving.','error');return;}
   const d=wpCollect();if(!validateWQ(d))return;
   if(wpQuotes.some(q=>q.id!==d.id&&q.quotNo.toLowerCase()===d.quotNo.toLowerCase())){showToast('This WaterPro quotation number already exists. Edit it from WaterPro history or use a new number.','error');return;}
-  if(d.products.some(p=>!p.desc||!Number.isFinite(Number(p.qty))||Number(p.qty)<=0||p.rate===''||!Number.isFinite(Number(p.rate))||Number(p.rate)<0)){showToast('Enter a description, positive quantity and non-negative rate for each product.','error');return;}
+  if(d.products.some(p=>!p.desc||!Number.isFinite(Number(p.qty))||Number(p.qty)<=0||p.rate===''||!Number.isFinite(Number(p.rate))||Number(p.rate)<0)){showToast('Enter a product name, positive quantity and non-negative rate for each product.','error');return;}
   wpBusy=true;setLoading(true,'Saving WaterPro quotation…');
   try{const r=await apiFetch('/api/waterpro-quotations',{method:'POST',body:{data:d}});const saved=wpNormalize(r.row||d);const index=wpQuotes.findIndex(q=>q.id===saved.id);if(index>=0)wpQuotes[index]=saved;else wpQuotes.unshift(saved);localSet(wpCache(),wpQuotes);wpEditing=cloneObj(saved);wqEditingOriginalNo=saved.quotNo;document.getElementById('waterpro-edit-banner-no').textContent=saved.quotNo;document.getElementById('waterpro-edit-banner').style.display='flex';wpRefreshSuggestions();wpRender();showToast('WaterPro quotation saved.','success');}
   catch(e){showToast('WaterPro save failed: '+e.message,'error');}finally{wpBusy=false;setLoading(false);}
@@ -6960,7 +6977,7 @@ function printGstForm(){const d=collectGst();if(validateGst(d))openGstPrintDialo
   }
   function enhanceQuotationProductRow(n){
     wrapMobileField(document.getElementById('qh-'+n),'HSN','m-hsn');
-    wrapMobileField(document.getElementById('qd-'+n),'Description / product','m-desc');
+    wrapMobileField(document.getElementById('qd-'+n),'Product Name','m-desc');
     wrapMobileField(document.getElementById('qm-'+n),'Make / brand','m-make');
     wrapMobileField(document.getElementById('qr2-'+n),'Unit rate ₹','m-rate');
     wrapMobileField(document.getElementById('qq-'+n),'Quantity','m-qty');
@@ -6992,9 +7009,12 @@ function printGstForm(){const d=collectGst();if(validateGst(d))openGstPrintDialo
   table:not(.tst) td{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border:0;padding:5px 2px;text-align:right!important;overflow-wrap:anywhere}
   table:not(.tst) td:before{flex:0 0 76px;text-align:left;color:#555;font-weight:600}
   table:not(.tst) td:nth-child(1){display:none}table:not(.tst) td:nth-child(2):before{content:"HSN"}
-  table:not(.tst) td:nth-child(3):before{content:"Product"}table:not(.tst) td:nth-child(4):before{content:"Make"}
+  table:not(.tst) td:nth-child(3):before{content:"Product Name"}table:not(.tst) td:nth-child(4):before{content:"Make"}
   table:not(.tst) td:nth-child(5):before{content:"Rate"}table:not(.tst) td:nth-child(6):before{content:"Qty"}
   table:not(.tst) td:nth-child(7):before{content:"GST"}table:not(.tst) td:nth-child(8):before{content:"Amount"}
+  table:not(.tst) td:nth-child(3){display:grid;grid-template-columns:76px minmax(0,1fr)}
+  table:not(.tst) td:nth-child(3):before{grid-column:1;grid-row:1/3}
+  table:not(.tst) td:nth-child(3) .product-title,table:not(.tst) td:nth-child(3) .quote-product-details{grid-column:2;text-align:right;min-width:0}
   .product-title{margin:0}.tst{font-size:9px}.tst th,.tst td{padding:5px 3px}
   .payrow{flex-direction:column}.bank{flex-direction:column;gap:7px}.paybox{min-width:0}.paybox .payqr{width:112px;height:112px}
   .footer{margin-top:18px}.sig-space{height:38px}

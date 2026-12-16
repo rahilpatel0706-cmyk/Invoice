@@ -4,6 +4,8 @@ function item(item, index) {
   return {
     hsn: item.hsn || null,
     description: String(item.description ?? item.desc ?? '').trim(),
+    details: String(item.details ?? '').trim(),
+    gst_rate: item.gst_rate != null ? Number(item.gst_rate) : (item.gst != null ? Number(item.gst) : null),
     make: item.make || null,
     unit_rate: Number(item.unit_rate ?? item.rate ?? 0),
     quantity: Number(item.quantity ?? item.qty ?? 0),
@@ -27,6 +29,9 @@ async function save(supabase, userId, body) {
   const d = body.data || body;
   const number = String(d.quotation_no ?? d.quotNo ?? '').trim();
   if (!number) throw new Error('Quotation number is required.');
+  // Check the additive migration BEFORE touching any quotation or saved item rows.
+  const { error: schemaError } = await supabase.from('quotation_items').select('details,gst_rate').limit(0);
+  if (schemaError) throw Object.assign(new Error('Quotation item fields are unavailable. Run quotation-product-descriptions.sql in the same Supabase project before saving. ' + schemaError.message), { status: 503 });
   const record = {
     user_id: userId,
     quotation_no: number,
@@ -51,7 +56,8 @@ async function save(supabase, userId, body) {
   const { data: quote, error } = await supabase.from('quotations')
     .upsert(record, { onConflict: 'user_id,quotation_no' }).select('id').single();
   if (error) throw error;
-  await supabase.from('quotation_items').delete().eq('quotation_id', quote.id);
+  const { error: deleteError } = await supabase.from('quotation_items').delete().eq('quotation_id', quote.id);
+  if (deleteError) throw deleteError;
   const items = (d.products || d.items || []).map(item).filter(x => x.description);
   if (items.length) {
     const { error: itemError } = await supabase.from('quotation_items')
@@ -73,6 +79,8 @@ module.exports = async function handler(req, res) {
     if (!['GET', 'POST', 'DELETE'].includes(req.method)) return methodNotAllowed(res);
     const { supabase, user } = await requireUser(req);
     if (req.method === 'GET') return send(res, 200, { status: 'ok', rows: await list(supabase, user.id) });
+    const ownerEmail = String(process.env.OWNER_EMAIL || 'jigarenterpries@gmail.com').toLowerCase();
+    if (String(user.email || '').toLowerCase() !== ownerEmail) return send(res, 403, { status: 'error', message: 'Read-only login: only the owner can make changes.' });
     if (req.method === 'DELETE') { await remove(supabase, user.id, req.body || {}); return send(res, 200, { status: 'ok' }); }
     await save(supabase, user.id, req.body || {});
     return send(res, 200, { status: 'ok' });
